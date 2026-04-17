@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import RiskBadge from '../components/RiskBadge';
@@ -61,6 +62,10 @@ const buildPrediction = (
 };
 
 const InputPanelPage = () => {
+  const [searchParams] = useSearchParams();
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = 5;
+  
   const [meals, setMeals] = useState('');
   const [outings, setOutings] = useState('');
   const [activities, setActivities] = useState('');
@@ -89,7 +94,15 @@ const InputPanelPage = () => {
       try {
         const data = await fetchProfiles();
         setElders(data);
-        if (!selectedElderId && data.length > 0) {
+        
+        // Check for elder parameter in URL
+        const elderParam = searchParams.get('elder');
+        if (elderParam && data.length > 0) {
+          const elder = data.find(e => e.id === elderParam);
+          if (elder) {
+            setSelectedElderId(elderParam);
+          }
+        } else if (!selectedElderId && data.length > 0) {
           setSelectedElderId(data[0].id);
         }
       } catch (err) {
@@ -98,7 +111,7 @@ const InputPanelPage = () => {
     };
 
     loadElders();
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     if (selectedElder) {
@@ -112,6 +125,22 @@ const InputPanelPage = () => {
       playAlarm();
     }
   }, [result, playAlarm]);
+
+  const nextStep = () => {
+    if (currentStep < totalSteps) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const prevStep = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    }
+  };
+
+  const goToStep = (step: number) => {
+    setCurrentStep(step);
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -154,216 +183,290 @@ const InputPanelPage = () => {
       <section className={styles.gridLayout}>
         <div className={styles.formWrapper}>
           <Card className={styles.formCard} title="Daily Assessment">
+            {/* Progress Indicator */}
+            <div className={styles.progressContainer}>
+              <div className={styles.progressBar}>
+                <div 
+                  className={styles.progressFill} 
+                  style={{ width: `${(currentStep / totalSteps) * 100}%` }}
+                ></div>
+              </div>
+              <div className={styles.stepIndicators}>
+                {Array.from({ length: totalSteps }, (_, i) => (
+                  <button
+                    key={i + 1}
+                    className={`${styles.stepIndicator} ${currentStep === i + 1 ? styles.active : ''} ${currentStep > i + 1 ? styles.completed : ''}`}
+                    onClick={() => goToStep(i + 1)}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {selectedElder && (
               <div className={styles.selectedElder}>
                 <h4>Assessing for: {selectedElder.name} ({selectedElder.age} years old, {selectedElder.location})</h4>
               </div>
             )}
+
             <form className={styles.formBody} onSubmit={handleSubmit}>
-              {/* Elder Selection Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#f59e0b' }}>
-                  👴 Select Elder Profile
-                </h3>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>Choose an existing elder profile</span>
-                  <select value={selectedElderId} onChange={(event) => setSelectedElderId(event.target.value)}>
-                    <option value="">Select an elder...</option>
-                    {elders.map((elder) => (
-                      <option key={elder.id} value={elder.id}>
-                        {elder.name} • {elder.location}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              {/* Daily Activities Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#a78bfa' }}>
-                  📋 Daily Activities
-                </h3>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>What did they eat today?</span>
-                  <input
-                    type="text"
-                    value={meals}
-                    onChange={(event) => setMeals(event.target.value)}
-                    placeholder="e.g., Breakfast, lunch, and dinner"
-                  />
-                </label>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>Where did they go this week?</span>
-                  <input
-                    type="text"
-                    value={outings}
-                    onChange={(event) => setOutings(event.target.value)}
-                    placeholder="e.g., Grocery, park, doctor visit"
-                  />
-                </label>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>What activities did they do?</span>
-                  <textarea
-                    value={activities}
-                    onChange={(event) => setActivities(event.target.value)}
-                    placeholder="e.g., Reading, gardening, watching TV"
-                  />
-                </label>
-              </div>
-
-              {/* Social Engagement Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#7dd3fc' }}>
-                  👥 Social Engagement
-                </h3>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>How many social interactions did they have?</span>
-                  <input
-                    type="text"
-                    value={interactions}
-                    onChange={(event) => setInteractions(event.target.value)}
-                    placeholder="e.g., 5 conversations, 2 visits"
-                  />
-                </label>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>Who did they connect with?</span>
-                  <input
-                    type="text"
-                    value={socialConnections}
-                    onChange={(event) => setSocialConnections(event.target.value)}
-                    placeholder="e.g., Family, friends, volunteering"
-                  />
-                </label>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>How often do they contact family?</span>
-                  <input
-                    type="text"
-                    value={familyContact}
-                    onChange={(event) => setFamilyContact(event.target.value)}
-                    placeholder="e.g., Daily calls, weekly visits"
-                  />
-                </label>
-              </div>
-
-              {/* Emotional Wellbeing Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#86efac' }}>
-                  ❤️ Emotional Wellbeing
-                </h3>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>How is their current mood?</span>
-                  <select value={mood} onChange={(event) => setMood(event.target.value as keyof typeof moodMapping)}>
-                    <option value="Happy">😊 Happy & Engaged</option>
-                    <option value="Neutral">😐 Neutral & Stable</option>
-                    <option value="Sad">😔 Sad & Withdrawn</option>
-                    <option value="Withdrawn">😞 Very Withdrawn</option>
-                  </select>
-                </label>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>Rate their mood on a scale (1–5)</span>
-                  <input
-                    type="range"
-                    min="1"
-                    max="5"
-                    value={moodScore}
-                    onChange={(event) => setMoodScore(event.target.value)}
-                    className={styles.rangeSlider}
-                  />
-                  <div className={styles.rangeLabels}>
-                    <span>Low</span>
-                    <strong>{moodScore}/5</strong>
-                    <span>High</span>
+              {/* Step 1: Elder Selection */}
+              {currentStep === 1 && (
+                <div className={styles.stepContent}>
+                  <div className={styles.stepHeader}>
+                    <div className={styles.stepIcon}>👴</div>
+                    <h2>Select Elder Profile</h2>
+                    <p>Choose the resident you want to assess</p>
                   </div>
-                </label>
-              </div>
-
-              {/* UCLA Loneliness Scale Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#fb7185' }}>
-                  📊 UCLA Loneliness Scale
-                </h3>
-                <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '12px', fontStyle: 'italic' }}>
-                  Rate each statement (1 = Never, 2 = Rarely, 3 = Sometimes, 4 = Always)
-                </p>
-                
-                <label className={styles.question}>
-                  <span className={styles.questionText}>I feel that I lack companionship</span>
-                  <select value={uclaQ1} onChange={(event) => setUclaQ1(event.target.value)}>
-                    <option value="1">Never</option>
-                    <option value="2">Rarely</option>
-                    <option value="3">Sometimes</option>
-                    <option value="4">Always</option>
-                  </select>
-                </label>
-
-                <label className={styles.question}>
-                  <span className={styles.questionText}>I feel left out</span>
-                  <select value={uclaQ2} onChange={(event) => setUclaQ2(event.target.value)}>
-                    <option value="1">Never</option>
-                    <option value="2">Rarely</option>
-                    <option value="3">Sometimes</option>
-                    <option value="4">Always</option>
-                  </select>
-                </label>
-
-                <label className={styles.question}>
-                  <span className={styles.questionText}>I feel isolated from others</span>
-                  <select value={uclaQ3} onChange={(event) => setUclaQ3(event.target.value)}>
-                    <option value="1">Never</option>
-                    <option value="2">Rarely</option>
-                    <option value="3">Sometimes</option>
-                    <option value="4">Always</option>
-                  </select>
-                </label>
-
-                <label className={styles.question}>
-                  <span className={styles.questionText}>I feel lonely</span>
-                  <select value={uclaQ4} onChange={(event) => setUclaQ4(event.target.value)}>
-                    <option value="1">Never</option>
-                    <option value="2">Rarely</option>
-                    <option value="3">Sometimes</option>
-                    <option value="4">Always</option>
-                  </select>
-                </label>
-
-                <label className={styles.question}>
-                  <span className={styles.questionText}>I feel that nobody really knows me well</span>
-                  <select value={uclaQ5} onChange={(event) => setUclaQ5(event.target.value)}>
-                    <option value="1">Never</option>
-                    <option value="2">Rarely</option>
-                    <option value="3">Sometimes</option>
-                    <option value="4">Always</option>
-                  </select>
-                </label>
-
-                <div style={{ padding: '12px', backgroundColor: '#fef3c7', borderRadius: '8px', marginTop: '12px', fontSize: '0.9em', color: '#92400e' }}>
-                  <strong>UCLA Score: {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5)}/20</strong>
-                  <p style={{ margin: '4px 0 0 0' }}>
-                    {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) <= 9 && '✅ Low loneliness'}
-                    {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) > 9 && Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) <= 15 && '⚠️ Moderate loneliness'}
-                    {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) > 15 && '🚨 High loneliness'}
-                  </p>
+                  <div className={styles.section}>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>Choose an existing elder profile</span>
+                      <select value={selectedElderId} onChange={(event) => setSelectedElderId(event.target.value)}>
+                        <option value="">Select an elder...</option>
+                        {elders.map((elder) => (
+                          <option key={elder.id} value={elder.id}>
+                            {elder.name} • {elder.location}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Additional Notes Section */}
-              <div className={styles.section}>
-                <h3 className={styles.sectionTitle} style={{ borderColor: '#fbbf24' }}>
-                  📝 Additional Observations
-                </h3>
-                <label className={styles.question}>
-                  <span className={styles.questionText}>Any other behavioral observations?</span>
-                  <textarea
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    placeholder="Add any additional notes for the AI assessment..."
-                  />
-                </label>
-              </div>
+              {/* Step 2: Daily Activities */}
+              {currentStep === 2 && (
+                <div className={styles.stepContent}>
+                  <div className={styles.stepHeader}>
+                    <div className={styles.stepIcon}>📋</div>
+                    <h2>Daily Activities</h2>
+                    <p>Record today's meals, outings, and activities</p>
+                  </div>
+                  <div className={styles.section}>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>What did they eat today?</span>
+                      <input
+                        type="text"
+                        value={meals}
+                        onChange={(event) => setMeals(event.target.value)}
+                        placeholder="e.g., Breakfast, lunch, and dinner"
+                      />
+                    </label>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>Where did they go this week?</span>
+                      <input
+                        type="text"
+                        value={outings}
+                        onChange={(event) => setOutings(event.target.value)}
+                        placeholder="e.g., Grocery, park, doctor visit"
+                      />
+                    </label>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>What activities did they do?</span>
+                      <textarea
+                        value={activities}
+                        onChange={(event) => setActivities(event.target.value)}
+                        placeholder="e.g., Reading, gardening, watching TV"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
 
-              <Button type="submit" disabled={loading} className={styles.analyzeButton}>
-                {loading ? '⏳ Analyzing...' : '🔍 Analyze Assessment'}
-              </Button>
+              {/* Step 3: Social Engagement */}
+              {currentStep === 3 && (
+                <div className={styles.stepContent}>
+                  <div className={styles.stepHeader}>
+                    <div className={styles.stepIcon}>👥</div>
+                    <h2>Social Engagement</h2>
+                    <p>Track social interactions and connections</p>
+                  </div>
+                  <div className={styles.section}>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>How many social interactions did they have?</span>
+                      <input
+                        type="text"
+                        value={interactions}
+                        onChange={(event) => setInteractions(event.target.value)}
+                        placeholder="e.g., 5 conversations, 2 visits"
+                      />
+                    </label>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>Who did they connect with?</span>
+                      <input
+                        type="text"
+                        value={socialConnections}
+                        onChange={(event) => setSocialConnections(event.target.value)}
+                        placeholder="e.g., Family, friends, volunteering"
+                      />
+                    </label>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>How often do they contact family?</span>
+                      <input
+                        type="text"
+                        value={familyContact}
+                        onChange={(event) => setFamilyContact(event.target.value)}
+                        placeholder="e.g., Daily calls, weekly visits"
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Emotional Wellbeing */}
+              {currentStep === 4 && (
+                <div className={styles.stepContent}>
+                  <div className={styles.stepHeader}>
+                    <div className={styles.stepIcon}>❤️</div>
+                    <h2>Emotional Wellbeing</h2>
+                    <p>Assess current mood and emotional state</p>
+                  </div>
+                  <div className={styles.section}>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>How is their current mood?</span>
+                      <select value={mood} onChange={(event) => setMood(event.target.value as keyof typeof moodMapping)}>
+                        <option value="Happy">😊 Happy & Engaged</option>
+                        <option value="Neutral">😐 Neutral & Stable</option>
+                        <option value="Sad">😔 Sad & Withdrawn</option>
+                        <option value="Withdrawn">😞 Very Withdrawn</option>
+                      </select>
+                    </label>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>Rate their mood on a scale (1–5)</span>
+                      <input
+                        type="range"
+                        min="1"
+                        max="5"
+                        value={moodScore}
+                        onChange={(event) => setMoodScore(event.target.value)}
+                        className={styles.rangeSlider}
+                      />
+                      <div className={styles.rangeLabels}>
+                        <span>Low</span>
+                        <strong>{moodScore}/5</strong>
+                        <span>High</span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 5: Assessment & Notes */}
+              {currentStep === 5 && (
+                <div className={styles.stepContent}>
+                  <div className={styles.stepHeader}>
+                    <div className={styles.stepIcon}>📊</div>
+                    <h2>Final Assessment</h2>
+                    <p>Complete the loneliness scale and add observations</p>
+                  </div>
+                  
+                  {/* UCLA Loneliness Scale */}
+                  <div className={styles.section}>
+                    <h3 className={styles.sectionTitle} style={{ borderColor: '#fb7185' }}>
+                      📊 UCLA Loneliness Scale
+                    </h3>
+                    <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '12px', fontStyle: 'italic' }}>
+                      Rate each statement (1 = Never, 2 = Rarely, 3 = Sometimes, 4 = Always)
+                    </p>
+                    
+                    <div className={styles.uclaGrid}>
+                      <label className={styles.question}>
+                        <span className={styles.questionText}>I feel that I lack companionship</span>
+                        <select value={uclaQ1} onChange={(event) => setUclaQ1(event.target.value)}>
+                          <option value="1">Never</option>
+                          <option value="2">Rarely</option>
+                          <option value="3">Sometimes</option>
+                          <option value="4">Always</option>
+                        </select>
+                      </label>
+
+                      <label className={styles.question}>
+                        <span className={styles.questionText}>I feel left out</span>
+                        <select value={uclaQ2} onChange={(event) => setUclaQ2(event.target.value)}>
+                          <option value="1">Never</option>
+                          <option value="2">Rarely</option>
+                          <option value="3">Sometimes</option>
+                          <option value="4">Always</option>
+                        </select>
+                      </label>
+
+                      <label className={styles.question}>
+                        <span className={styles.questionText}>I feel isolated from others</span>
+                        <select value={uclaQ3} onChange={(event) => setUclaQ3(event.target.value)}>
+                          <option value="1">Never</option>
+                          <option value="2">Rarely</option>
+                          <option value="3">Sometimes</option>
+                          <option value="4">Always</option>
+                        </select>
+                      </label>
+
+                      <label className={styles.question}>
+                        <span className={styles.questionText}>I feel lonely</span>
+                        <select value={uclaQ4} onChange={(event) => setUclaQ4(event.target.value)}>
+                          <option value="1">Never</option>
+                          <option value="2">Rarely</option>
+                          <option value="3">Sometimes</option>
+                          <option value="4">Always</option>
+                        </select>
+                      </label>
+
+                      <label className={styles.question}>
+                        <span className={styles.questionText}>I feel that nobody really knows me well</span>
+                        <select value={uclaQ5} onChange={(event) => setUclaQ5(event.target.value)}>
+                          <option value="1">Never</option>
+                          <option value="2">Rarely</option>
+                          <option value="3">Sometimes</option>
+                          <option value="4">Always</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className={styles.uclaScore}>
+                      <strong>UCLA Score: {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5)}/20</strong>
+                      <p>
+                        {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) <= 9 && '✅ Low loneliness'}
+                        {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) > 9 && Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) <= 15 && '⚠️ Moderate loneliness'}
+                        {Number(uclaQ1) + Number(uclaQ2) + Number(uclaQ3) + Number(uclaQ4) + Number(uclaQ5) > 15 && '🚨 High loneliness'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Additional Notes */}
+                  <div className={styles.section}>
+                    <h3 className={styles.sectionTitle} style={{ borderColor: '#fbbf24' }}>
+                      📝 Additional Observations
+                    </h3>
+                    <label className={styles.question}>
+                      <span className={styles.questionText}>Any other behavioral observations?</span>
+                      <textarea
+                        value={notes}
+                        onChange={(event) => setNotes(event.target.value)}
+                        placeholder="Add any additional notes for the AI assessment..."
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Navigation Buttons */}
+              <div className={styles.navigationButtons}>
+                {currentStep > 1 && (
+                  <button type="button" onClick={prevStep} className={styles.navButton}>
+                    ← Previous
+                  </button>
+                )}
+                
+                {currentStep < totalSteps ? (
+                  <button type="button" onClick={nextStep} className={styles.navButtonPrimary}>
+                    Next →
+                  </button>
+                ) : (
+                  <Button type="submit" disabled={loading} className={styles.analyzeButton}>
+                    {loading ? '⏳ Analyzing...' : '🔍 Analyze Assessment'}
+                  </Button>
+                )}
+              </div>
             </form>
           </Card>
         </div>
@@ -378,7 +481,7 @@ const InputPanelPage = () => {
               
               <div className={styles.chartSection}>
                 <h4>📊 Weekly Trend Analysis</h4>
-                <TrendChart type="line" />
+                <TrendChart type="bar" />
               </div>
               
               <div className={styles.section}>

@@ -5,13 +5,18 @@ import path from 'path';
 interface ElderlyProfile {
   id: string;
   name: string;
-  age: number;
+  age: string;
+  gender: string;
   location: string;
   familyContact: string;
-  lonelinessScore: number;
-  mobility: string;
   appetite: string;
+  mood: string;
+  mobility: string;
+  sleepQuality: string;
+  lonelinessScore: number;
   notes: string;
+  risk: 'Low' | 'Medium' | 'High';
+  createdAt: string;
 }
 
 const PROFILES_FILE = path.join(process.cwd(), 'backend', 'data', 'profiles.json');
@@ -65,13 +70,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const newProfile: ElderlyProfile = {
         id: Date.now().toString(),
         name: profileData.name,
-        age: parseInt(profileData.age),
+        age: profileData.age,
+        gender: profileData.gender || 'Female',
         location: profileData.location,
         familyContact: profileData.familyContact,
-        lonelinessScore: parseInt(profileData.lonelinessScore) || 0,
-        mobility: profileData.mobility || 'Good',
         appetite: profileData.appetite || 'Good',
-        notes: profileData.notes || ''
+        mood: profileData.mood || 'Neutral',
+        mobility: profileData.mobility || 'Stable',
+        sleepQuality: profileData.sleepQuality || 'Good',
+        lonelinessScore: parseInt(profileData.lonelinessScore) || 10,
+        notes: profileData.notes || '',
+        risk: 'Low', // Default risk level
+        createdAt: new Date().toISOString()
       };
 
       profiles.push(newProfile);
@@ -81,6 +91,42 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } catch (error) {
       console.error('Error creating profile:', error);
       res.status(500).json({ error: 'Failed to create profile' });
+    }
+
+  } else if (req.method === 'PUT') {
+    // Update existing profile
+    try {
+      const { id } = req.query;
+      const profileData = req.body;
+      const profiles = loadProfiles();
+
+      const profileIndex = profiles.findIndex(profile => profile.id === id);
+      if (profileIndex === -1) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
+      const updatedProfile: ElderlyProfile = {
+        ...profiles[profileIndex],
+        name: profileData.name,
+        age: profileData.age,
+        gender: profileData.gender || profiles[profileIndex].gender,
+        location: profileData.location,
+        familyContact: profileData.familyContact,
+        appetite: profileData.appetite || profiles[profileIndex].appetite,
+        mood: profileData.mood || profiles[profileIndex].mood,
+        mobility: profileData.mobility || profiles[profileIndex].mobility,
+        sleepQuality: profileData.sleepQuality || profiles[profileIndex].sleepQuality,
+        lonelinessScore: parseInt(profileData.lonelinessScore) || profiles[profileIndex].lonelinessScore,
+        notes: profileData.notes || profiles[profileIndex].notes
+      };
+
+      profiles[profileIndex] = updatedProfile;
+      saveProfiles(profiles);
+
+      res.status(200).json(updatedProfile);
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      res.status(500).json({ error: 'Failed to update profile' });
     }
 
   } else {

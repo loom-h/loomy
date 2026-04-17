@@ -5,13 +5,18 @@ import path from 'path';
 interface ElderlyProfile {
   id: string;
   name: string;
-  age: number;
+  age: string;
+  gender: string;
   location: string;
   familyContact: string;
-  lonelinessScore: number;
-  mobility: string;
   appetite: string;
+  mood: string;
+  mobility: string;
+  sleepQuality: string;
+  lonelinessScore: number;
   notes: string;
+  risk: 'Low' | 'Medium' | 'High';
+  createdAt: string;
 }
 
 const PROFILES_FILE = path.join(process.cwd(), 'backend', 'data', 'profiles.json');
@@ -67,13 +72,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const newProfile: ElderlyProfile = {
         id: Date.now().toString(),
         name: profileData.name,
-        age: parseInt(profileData.age),
+        age: profileData.age,
+        gender: profileData.gender || 'Female',
         location: profileData.location,
         familyContact: profileData.familyContact,
-        lonelinessScore: parseInt(profileData.lonelinessScore) || 0,
-        mobility: profileData.mobility || 'Good',
         appetite: profileData.appetite || 'Good',
-        notes: profileData.notes || ''
+        mood: profileData.mood || 'Good',
+        mobility: profileData.mobility || 'Stable',
+        sleepQuality: profileData.sleepQuality || 'Good',
+        lonelinessScore: parseInt(profileData.lonelinessScore) || 10,
+        notes: profileData.notes || '',
+        risk: 'Low',
+        createdAt: new Date().toISOString()
       };
 
       profiles.push(newProfile);
@@ -96,11 +106,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return res.status(404).json({ error: 'Profile not found' });
       }
 
-      const updatedProfile = {
+      const updatedProfile: ElderlyProfile = {
         ...profiles[profileIndex],
-        ...profileData,
-        age: parseInt(profileData.age) || profiles[profileIndex].age,
-        lonelinessScore: parseInt(profileData.lonelinessScore) || profiles[profileIndex].lonelinessScore
+        name: profileData.name,
+        age: profileData.age,
+        gender: profileData.gender || profiles[profileIndex].gender,
+        location: profileData.location,
+        familyContact: profileData.familyContact,
+        appetite: profileData.appetite || profiles[profileIndex].appetite,
+        mood: profileData.mood || profiles[profileIndex].mood,
+        mobility: profileData.mobility || profiles[profileIndex].mobility,
+        sleepQuality: profileData.sleepQuality || profiles[profileIndex].sleepQuality,
+        lonelinessScore: parseInt(profileData.lonelinessScore) || profiles[profileIndex].lonelinessScore,
+        notes: profileData.notes || profiles[profileIndex].notes
       };
 
       profiles[profileIndex] = updatedProfile;
